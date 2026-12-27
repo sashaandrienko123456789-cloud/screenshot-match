@@ -158,6 +158,11 @@
 }
 
 /* Flash app styles */
+:root {
+  /* Height of the bottom menu: buttons, a 14px gap and the iPhone home-bar area. */
+  --nav-h: calc(70px + env(safe-area-inset-bottom));
+}
+
 html,
 body {
   width: 100%;

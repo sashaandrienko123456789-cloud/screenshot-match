@@ -90,7 +90,7 @@ export default function InboxView({ userId, followingIds, refreshKey, onFollowBa
   }
 
   return (
-    <div className="h-full overflow-y-auto bg-neutral-950 px-4 pb-20 pt-14" data-testid="inbox">
+    <div className="h-full overflow-y-auto bg-neutral-950 px-4 pb-[calc(var(--nav-h)+24px)] pt-14" data-testid="inbox">
       <h1 className="mb-3 text-lg font-black text-white">Входящие</h1>
       {loading && <div className="flex justify-center py-10"><div className="h-8 w-8 animate-spin rounded-full border-4 border-white/20 border-t-white/80" /></div>}
 
