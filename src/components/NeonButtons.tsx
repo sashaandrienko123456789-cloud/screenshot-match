@@ -163,21 +163,13 @@ export function NeonCreateButton({ className = 'h-9 w-14' }: { className?: strin
 
 /* ---------- Header ---------- */
 
-export function NeonFlashLogo() {
-  const id = useGradientId();
+/** «⚡ Flash» mark: its gradient keeps flowing, and runs faster and brighter while `busy`. */
+export function NeonFlashLogo({ busy = false }: { busy?: boolean | undefined }) {
+  const shimmer = `flash-shimmer ${busy ? 'flash-shimmer-busy' : ''}`;
   return (
-    <span className="flex items-center gap-1" style={glow('rgba(168, 85, 247, 0.65)', 5)}>
-      <svg viewBox="0 0 14 22" aria-hidden="true" className="h-6 w-4" style={{ overflow: 'visible' }}>
-        <defs>
-          <linearGradient id={id} x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0" stopColor={SKY} />
-            <stop offset="0.5" stopColor="#a855f7" />
-            <stop offset="1" stopColor={HOT} />
-          </linearGradient>
-        </defs>
-        <path d={BOLT} transform="translate(0.5 0.5) scale(2)" fill={`url(#${id})`} strokeLinejoin="round" />
-      </svg>
-      <span className="bg-linear-to-r from-[#38bdf8] via-[#a855f7] to-[#ec4899] bg-clip-text text-xl font-bold text-transparent">Flash</span>
+    <span data-testid="flash-logo" data-busy={busy} className={`flex items-center gap-1 ${busy ? 'flash-logo-busy' : ''}`} style={busy ? undefined : glow('rgba(168, 85, 247, 0.65)', 5)}>
+      <span aria-hidden="true" className={`flash-bolt h-6 w-3.5 ${shimmer}`} />
+      <span className={`bg-clip-text text-xl font-bold text-transparent ${shimmer}`}>Flash</span>
     </span>
   );
 }

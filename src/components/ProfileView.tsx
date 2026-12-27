@@ -88,7 +88,7 @@ export default function ProfileView({
 
   return (
     <div className="fixed inset-0 z-20 flex flex-col bg-white animate-[slideUp_0.25s_ease-out]">
-      <div className="relative flex-1 overflow-y-auto pb-(--nav-h)">
+      <div className="relative flex-1 overflow-y-auto overscroll-none pb-(--nav-h)">
         <div className="relative h-[130px] bg-neutral-950">
           <img src={profile.banner_url || DEFAULT_BANNER_URL} alt="Обложка профиля" className="absolute inset-0 h-full w-full object-cover" />
           <div className="absolute inset-0 bg-linear-to-b from-transparent via-transparent to-white" />

@@ -19,6 +19,8 @@ type Props = {
   followingIds: Set<string>;
   /** Changes whenever the chat list should be read again. */
   refreshKey: number;
+  /** Called each time the lists have finished loading. */
+  onLoaded?: (() => void) | undefined;
   onFollowBack: (authorId: string) => boolean;
   onLogin: () => void;
   onOpenChat: (peer: ChatPeer) => void;
@@ -28,7 +30,7 @@ type Props = {
 
 const PEER_FIELDS = 'id, username, display_name, avatar_url';
 
-export default function InboxView({ userId, followingIds, refreshKey, onFollowBack, onLogin, onOpenChat, onOpenProfile, onOpenVideo }: Props) {
+export default function InboxView({ userId, followingIds, refreshKey, onLoaded, onFollowBack, onLogin, onOpenChat, onOpenProfile, onOpenVideo }: Props) {
   const [notices, setNotices] = useState<Notice[]>([]);
   const [chats, setChats] = useState<Conversation[]>([]);
   const [loading, setLoading] = useState(Boolean(userId));
@@ -38,6 +40,7 @@ export default function InboxView({ userId, followingIds, refreshKey, onFollowBa
       setNotices([]);
       setChats([]);
       setLoading(false);
+      onLoaded?.();
       return;
     }
     let cancelled = false;
@@ -72,11 +75,12 @@ export default function InboxView({ userId, followingIds, refreshKey, onFollowBa
       setNotices(hydratedNotices);
       setChats(hydratedChats);
       setLoading(false);
+      onLoaded?.();
     });
     return () => {
       cancelled = true;
     };
-  }, [userId, refreshKey]);
+  }, [userId, refreshKey, onLoaded]);
 
   if (!userId) {
     return (
@@ -90,7 +94,7 @@ export default function InboxView({ userId, followingIds, refreshKey, onFollowBa
   }
 
   return (
-    <div className="h-full overflow-y-auto bg-neutral-950 px-4 pb-[calc(var(--nav-h)+24px)] pt-14" data-testid="inbox">
+    <div className="h-full overflow-y-auto overscroll-none bg-neutral-950 px-4 pb-[calc(var(--nav-h)+24px)] pt-14" data-testid="inbox">
       <h1 className="mb-3 text-lg font-black text-white">Входящие</h1>
       {loading && <div className="flex justify-center py-10"><div className="h-8 w-8 animate-spin rounded-full border-4 border-white/20 border-t-white/80" /></div>}
 

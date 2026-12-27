@@ -23,6 +23,7 @@ import InboxView from '@/components/InboxView';
 import UploadModal from '@/components/UploadModal';
 import FollowListModal from '@/components/FollowListModal';
 import ChatView from '@/components/ChatView';
+import PullToRefresh from '@/components/PullToRefresh';
 import type { ChatPeer } from '@/lib/chats';
 
 type Tab = 'home' | 'friends' | 'discover' | 'inbox' | 'profile';
@@ -85,6 +86,10 @@ export default function App() {
   const [followList, setFollowList] = useState<{ profileId: string; kind: 'followers' | 'following' } | null>(null);
   const [chatWith, setChatWith] = useState<ChatPeer | null>(null);
   const [inboxRefresh, setInboxRefresh] = useState(0);
+  const [profileRefresh, setProfileRefresh] = useState(0);
+  const [refreshing, setRefreshing] = useState(false);
+  const refreshingRef = useRef(false);
+  const inboxLoaded = useRef<(() => void) | null>(null);
   const [otherProfile, setOtherProfile] = useState<{ profile: Profile; followers: number; following: number } | null>(null);
   const [viewedVideoIds, setViewedVideoIds] = useState<Set<string>>(new Set());
   const [splashVisible, setSplashVisible] = useState(true);
@@ -115,8 +120,9 @@ export default function App() {
     };
   }, []);
 
-  const loadVideos = useCallback(async (userId?: string) => {
-    setLoading(true);
+  // `silent` keeps the current list on screen while the new one loads (pull to refresh).
+  const loadVideos = useCallback(async (userId?: string, silent = false) => {
+    if (!silent) setLoading(true);
     const videosRes = await supabase
       .from('videos')
       .select(
@@ -129,10 +135,11 @@ export default function App() {
       .limit(50);
 
     if (videosRes.error) {
-      setError('Не удалось загрузить видео');
+      if (!silent) setError('Не удалось загрузить видео');
       setLoading(false);
       return;
     }
+    setError(null);
 
     const myLikes = new Set<string>();
     const myFollows = new Set<string>();
@@ -225,6 +232,21 @@ export default function App() {
     setProfileVisitors(hydrated);
   }, []);
 
+  const loadProfileStats = useCallback(async (userId: string) => {
+    const [followersRes, followingRes] = await Promise.all([
+      supabase.from('follows').select('follower_id', { count: 'exact', head: true }).eq('following_id', userId),
+      supabase.from('follows').select('following_id', { count: 'exact', head: true }).eq('follower_id', userId),
+    ]);
+    setProfileStats({ followers: followersRes.count ?? 0, following: followingRes.count ?? 0 });
+  }, []);
+
+  const reloadMyProfile = useCallback(async (userId: string) => {
+    const { data, error: profileError } = await supabase.from('profiles').select('id, username, display_name, avatar_url, banner_url, bio, status, created_at').eq('id', userId).maybeSingle();
+    if (profileError || !data) return;
+    const [avatarUrl, bannerUrl] = await Promise.all([resolveMediaUrl(data.avatar_url), resolveMediaUrl(data.banner_url)]);
+    setProfile({ ...data, avatar_url: avatarUrl, banner_url: bannerUrl });
+  }, []);
+
   useEffect(() => {
     if (authLoading) return;
     if (!session) {
@@ -243,14 +265,10 @@ export default function App() {
         setProfile({ ...rawProfile, avatar_url: avatarUrl, banner_url: bannerUrl });
         await loadVideos(session.user.id);
         await loadProfileVisitors(session.user.id);
-        const [followersRes, followingRes] = await Promise.all([
-          supabase.from('follows').select('follower_id', { count: 'exact', head: true }).eq('following_id', session.user.id),
-          supabase.from('follows').select('following_id', { count: 'exact', head: true }).eq('follower_id', session.user.id),
-        ]);
-        setProfileStats({ followers: followersRes.count ?? 0, following: followingRes.count ?? 0 });
+        await loadProfileStats(session.user.id);
       })
       .catch(() => setError('Не удалось загрузить профиль'));
-  }, [authLoading, session, loadVideos, loadProfileVisitors]);
+  }, [authLoading, session, loadVideos, loadProfileVisitors, loadProfileStats]);
 
   // Someone else's profile: read the person and their real follower counts.
   useEffect(() => {
@@ -276,7 +294,7 @@ export default function App() {
     return () => {
       cancelled = true;
     };
-  }, [session?.user.id, profileViewId]);
+  }, [session?.user.id, profileViewId, profileRefresh]);
 
   useEffect(() => {
     if (!session || !profileViewId || profileViewId === session.user.id) return;
@@ -541,6 +559,39 @@ export default function App() {
     setViewer(null);
   }, [session]);
 
+  const onInboxLoaded = useCallback(() => {
+    inboxLoaded.current?.();
+    inboxLoaded.current = null;
+  }, []);
+
+  // Pull to refresh: reloads what the screen on top shows, without reloading the page.
+  const refreshCurrentScreen = useCallback(async () => {
+    if (refreshingRef.current) return;
+    refreshingRef.current = true;
+    setRefreshing(true);
+    const userId = session?.user.id;
+    const jobs: Array<Promise<unknown>> = [loadVideos(userId, true), new Promise((resolve) => setTimeout(resolve, 700))];
+    if (profileViewId && profileViewId !== userId) {
+      setProfileRefresh((value) => value + 1);
+    } else if (userId && (profileViewId === userId || tab === 'profile')) {
+      jobs.push(reloadMyProfile(userId), loadProfileVisitors(userId), loadProfileStats(userId));
+    } else if (tab === 'inbox') {
+      jobs.push(new Promise<void>((resolve) => {
+        inboxLoaded.current = resolve;
+        setInboxRefresh((value) => value + 1);
+        setTimeout(resolve, 8000);
+      }));
+    }
+    try {
+      await Promise.all(jobs);
+    } catch (cause) {
+      console.error('refresh failed', cause);
+    } finally {
+      refreshingRef.current = false;
+      setRefreshing(false);
+    }
+  }, [session, tab, profileViewId, loadVideos, reloadMyProfile, loadProfileVisitors, loadProfileStats]);
+
   // Opening the guests list marks every visit as seen, so the eye badge clears until the next visit.
   function openVisitors() {
     setProfileVisitorsOpen(true);
@@ -607,7 +658,7 @@ export default function App() {
       <div className="relative h-full w-full max-w-[480px] overflow-hidden bg-black">
         <header className="absolute inset-x-0 top-0 z-20 flex h-[calc(48px+env(safe-area-inset-top))] items-center justify-between px-4 pt-[env(safe-area-inset-top)]">
           <div className="flex items-center gap-3">
-            <NeonFlashLogo />
+            <NeonFlashLogo busy={refreshing || loading} />
             <button onClick={() => setTab('friends')} className={`text-sm font-semibold ${tab === 'friends' ? 'text-white' : 'text-white/70'}`}>Друзья</button>
           </div>
           <div className="flex items-center gap-5">
@@ -619,6 +670,7 @@ export default function App() {
           </div>
         </header>
 
+        <PullToRefresh refreshing={refreshing && !profileViewId} disabled={(tab === 'home' || tab === 'friends') && feedIndex > 0} onRefresh={refreshCurrentScreen}>
         {(tab === 'home' || tab === 'friends') && (
           <div className="h-full">
             {loading && <div className="flex h-full items-center justify-center"><div className="h-10 w-10 animate-spin rounded-full border-4 border-white/20 border-t-white/80" /></div>}
@@ -653,9 +705,10 @@ export default function App() {
         )}
 
         {tab === 'discover' && <Discover videos={videos} onOpenProfile={openProfile} onLike={toggleLike} />}
-        {tab === 'inbox' && <InboxView userId={session?.user.id ?? null} followingIds={followingIds} refreshKey={inboxRefresh} onFollowBack={followUser} onLogin={() => setAuthOpen(true)} onOpenChat={setChatWith} onOpenProfile={openOtherProfile} onOpenVideo={(videoId) => session && openProfileVideo(session.user.id, 'posts', videoId)} />}
+        {tab === 'inbox' && <InboxView userId={session?.user.id ?? null} followingIds={followingIds} refreshKey={inboxRefresh} onLoaded={onInboxLoaded} onFollowBack={followUser} onLogin={() => setAuthOpen(true)} onOpenChat={setChatWith} onOpenProfile={openOtherProfile} onOpenVideo={(videoId) => session && openProfileVideo(session.user.id, 'posts', videoId)} />}
 
         {tab === 'profile' && profile && <ProfileView profile={profile} isMe isFollowing={false} followers={profileStats.followers} following={profileStats.following} likesTotal={videos.filter((video) => video.user_id === profile.id).reduce((sum, video) => sum + video.likes_count, 0)} videos={videos.filter((video) => video.user_id === profile.id).map(toProfileVideo)} likedVideos={myLikedVideos} savedVideos={mySavedVideos} onOpenFollowList={(kind) => setFollowList({ profileId: profile.id, kind })} visitors={profileVisitors} onFollow={() => {}} onClose={() => setTab('home')} onLogout={signOut} onEdit={() => { setProfileEditError(null); setProfileEditOpen(true); }} onEditStatus={() => { setStatusError(null); setStatusOpen(true); }} onOpenVisitors={openVisitors} onOpenVideo={(list, videoId) => openProfileVideo(profile.id, list, videoId)} onUpdateMedia={updateProfileMedia} />}
+        </PullToRefresh>
 
         <nav className="absolute inset-x-0 bottom-0 z-[45] flex h-(--nav-h) items-center justify-around border-t border-white/10 bg-black/95 pt-1 pb-[calc(env(safe-area-inset-bottom)+14px)]">
           {navItems.slice(0, 2).map((item) => <button key={item.key} onClick={() => goToTab(item.key)} className={`flex flex-col items-center transition-colors ${tab === item.key ? 'text-white' : 'text-white/50'}`}>{item.icon}<span className="mt-0.5 text-[10px]">{item.label}</span></button>)}
@@ -666,7 +719,7 @@ export default function App() {
         </nav>
 
         {commentsFor && session && <CommentsPanel video={commentsFor} currentUserId={session.user.id} onClose={() => setCommentsFor(null)} onCountChange={onCommentsCountChange} />}
-        {profileViewData && <ProfileView profile={profileViewData.profile} isMe={profileViewData.isMe} isFollowing={profileViewData.isFollowing} followers={profileViewData.followers} following={profileViewData.following} likesTotal={profileViewData.likesTotal} videos={profileViewData.videos} likedVideos={profileViewData.isMe ? myLikedVideos : []} savedVideos={profileViewData.isMe ? mySavedVideos : []} onOpenFollowList={(kind) => setFollowList({ profileId: profileViewData.profile.id, kind })} onMessage={profileViewData.isMe ? undefined : () => setChatWith({ id: profileViewData.profile.id, username: profileViewData.profile.username, display_name: profileViewData.profile.display_name, avatar_url: profileViewData.profile.avatar_url })} visitors={profileViewData.isMe ? profileVisitors : []} onFollow={() => toggleFollow(profileViewData.profile.id)} onClose={() => setProfileViewId(null)} onLogout={signOut} onEdit={() => { setProfileEditError(null); setProfileEditOpen(true); }} onEditStatus={profileViewData.isMe ? () => { setStatusError(null); setStatusOpen(true); } : undefined} onOpenVisitors={openVisitors} onOpenVideo={(list, videoId) => openProfileVideo(profileViewData.profile.id, list, videoId)} onUpdateMedia={profileViewData.isMe ? updateProfileMedia : undefined} />}
+        {profileViewData && <PullToRefresh refreshing={refreshing} onRefresh={refreshCurrentScreen}><ProfileView profile={profileViewData.profile} isMe={profileViewData.isMe} isFollowing={profileViewData.isFollowing} followers={profileViewData.followers} following={profileViewData.following} likesTotal={profileViewData.likesTotal} videos={profileViewData.videos} likedVideos={profileViewData.isMe ? myLikedVideos : []} savedVideos={profileViewData.isMe ? mySavedVideos : []} onOpenFollowList={(kind) => setFollowList({ profileId: profileViewData.profile.id, kind })} onMessage={profileViewData.isMe ? undefined : () => setChatWith({ id: profileViewData.profile.id, username: profileViewData.profile.username, display_name: profileViewData.profile.display_name, avatar_url: profileViewData.profile.avatar_url })} visitors={profileViewData.isMe ? profileVisitors : []} onFollow={() => toggleFollow(profileViewData.profile.id)} onClose={() => setProfileViewId(null)} onLogout={signOut} onEdit={() => { setProfileEditError(null); setProfileEditOpen(true); }} onEditStatus={profileViewData.isMe ? () => { setStatusError(null); setStatusOpen(true); } : undefined} onOpenVisitors={openVisitors} onOpenVideo={(list, videoId) => openProfileVideo(profileViewData.profile.id, list, videoId)} onUpdateMedia={profileViewData.isMe ? updateProfileMedia : undefined} /></PullToRefresh>}
         {uploadOpen && session && <UploadModal profileId={session.user.id} onClose={() => setUploadOpen(false)} onUploaded={() => { setUploadOpen(false); loadVideos(session.user.id); setTab('home'); }} />}
         {shareFor && <ShareSheet video={shareFor} me={session?.user.id ?? null} onClose={() => setShareFor(null)} onLogin={() => { setShareFor(null); setAuthOpen(true); }} onShared={(videoId) => setVideos((current) => current.map((item) => item.id === videoId ? { ...item, shares_count: item.shares_count + 1 } : item))} onStoryAdded={() => {}} />}
         {authOpen && <AuthModal onClose={() => setAuthOpen(false)} />}
