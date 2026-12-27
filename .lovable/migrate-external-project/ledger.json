@@ -1,0 +1,14 @@
+[
+  {"capability": "code", "source": "Lovable project archive swipe-reel-social (TanStack Start, app \"Flash\")", "outcome": "migrate", "status": "pending", "next_action": "copy source into project"},
+  {"capability": "schema", "source": "drizzle/migrations 0000-0002 (12 tables)", "outcome": "migrate", "status": "pending", "next_action": "recreate in Lovable Cloud"},
+  {"capability": "records", "source": "source project's Lovable Cloud database (not in archive)", "outcome": "migrate", "status": "pending", "next_action": "user exports application tables as CSV/JSON"},
+  {"capability": "auth identities", "source": "Supabase Auth email/password + Google, @username sign-in", "outcome": "migrate", "status": "pending", "next_action": "user exports users with emails and original ids"},
+  {"capability": "authorization", "source": "RLS policies in migrations", "outcome": "migrate", "status": "pending", "next_action": "recreate with schema"},
+  {"capability": "uploaded file bytes", "source": "private bucket user-media (avatars, banners); videos on Cloudinary", "outcome": "migrate", "status": "pending", "next_action": "recreate bucket; user provides stored files"},
+  {"capability": "external providers", "source": "Cloudinary (jqcbfmx0, unsigned preset ml_default)", "outcome": "preserve", "status": "pending", "next_action": "keep as is; no secret needed"},
+  {"capability": "music track assets", "source": "4 mp3 asset pointers tied to the source project", "outcome": "migrate", "status": "pending", "next_action": "re-create assets in this project"},
+  {"capability": "public endpoints / callbacks / webhooks / schedules", "source": "none found yet", "outcome": "n/a", "status": "pending", "next_action": "confirm from code"},
+  {"capability": "secrets", "source": "Cloud keys only", "outcome": "replaced by this project's Lovable Cloud", "status": "pending", "next_action": "enable Cloud"},
+  {"capability": "cutover", "source": "https://swipe-reel-social.lovable.app", "outcome": "pending", "status": "pending", "next_action": "user decides when to publish"},
+  {"capability": "verification", "source": "browser checks", "outcome": "pending", "status": "pending", "next_action": "check feed, sign-in, upload"}
+]

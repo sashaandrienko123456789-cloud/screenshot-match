@@ -1,0 +1,27 @@
+{
+  "version": "7",
+  "dialect": "postgresql",
+  "entries": [
+    {
+      "idx": 0,
+      "version": "7",
+      "when": 1798407655559,
+      "tag": "0000_flash_schema",
+      "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1798407663899,
+      "tag": "0001_saves_like_notifications_messages",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1798407672348,
+      "tag": "0002_views_guests_share_stories",
+      "breakpoints": true
+    }
+  ]
+}
