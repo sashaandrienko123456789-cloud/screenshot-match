@@ -23,6 +23,9 @@ type Props = {
   /** Returns false when the follow could not start (for example, the visitor is signed out). */
   onFollow: (authorId: string) => boolean;
   onOpenProfile: (authorId: string) => void;
+  /** The author has an active story: the avatar gets the story ring and opens the story. */
+  hasStory?: boolean | undefined;
+  onOpenStory?: ((authorId: string) => void) | undefined;
   onShare?: ((video: Video) => void) | undefined;
   extraAction?: ReactNode | undefined;
 };
@@ -42,6 +45,8 @@ export default function VideoCard({
   onTagClick,
   onFollow,
   onOpenProfile,
+  hasStory = false,
+  onOpenStory,
   onShare,
   extraAction,
 }: Props) {
@@ -230,7 +235,7 @@ export default function VideoCard({
 
       <div className="absolute bottom-[calc(var(--nav-h)+20px)] right-1.5 flex flex-col items-center gap-4 text-white">
         <div className="relative mb-2 h-12 w-12">
-          <NeonAvatarButton avatarUrl={video.profiles.avatar_url} label={`Профиль @${video.profiles.username}`} onClick={() => onOpenProfile(video.user_id)} />
+          <NeonAvatarButton avatarUrl={video.profiles.avatar_url} story={hasStory} label={hasStory ? `История @${video.profiles.username}` : `Профиль @${video.profiles.username}`} onClick={() => (hasStory && onOpenStory ? onOpenStory(video.user_id) : onOpenProfile(video.user_id))} />
           {showFollowBadge && (
             <button
               onClick={handleFollow}

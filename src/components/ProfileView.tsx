@@ -27,6 +27,9 @@ type Props = {
   onOpenVideo: (list: 'posts' | 'saved' | 'liked', videoId: string) => void;
   onOpenFollowList: (kind: 'followers' | 'following') => void;
   onMessage?: (() => void) | undefined;
+  /** The person has an active story: the avatar gets the story ring and opens it. */
+  hasStory?: boolean | undefined;
+  onOpenStory?: (() => void) | undefined;
   onUpdateMedia?: ((kind: 'avatar' | 'banner', file: File) => Promise<void>) | undefined;
 };
 
@@ -53,6 +56,8 @@ export default function ProfileView({
   onOpenVideo,
   onOpenFollowList,
   onMessage,
+  hasStory = false,
+  onOpenStory,
   onUpdateMedia,
 }: Props) {
   const avatarInputRef = useRef<HTMLInputElement>(null);
@@ -80,7 +85,14 @@ export default function ProfileView({
     }
   }
 
-  const avatar = (
+  const showStory = hasStory && Boolean(onOpenStory);
+  const avatar = showStory ? (
+    <span data-story="true" className="story-ring block h-[82px] w-[82px] rounded-full p-[4px]">
+      <span className="block h-full w-full overflow-hidden rounded-full border-2 border-white bg-neutral-200">
+        {profile.avatar_url && <img src={profile.avatar_url} alt={profile.username} className="h-full w-full object-cover" />}
+      </span>
+    </span>
+  ) : (
     <span className="block h-[82px] w-[82px] overflow-hidden rounded-full border-[3px] border-white bg-neutral-200 shadow-md">
       {profile.avatar_url && <img src={profile.avatar_url} alt={profile.username} className="h-full w-full object-cover" />}
     </span>
@@ -156,11 +168,17 @@ export default function ProfileView({
               status && <span className="mb-1 max-w-[150px] truncate rounded-2xl rounded-br-sm bg-white px-2.5 py-1 text-[11px] font-semibold text-neutral-900 shadow-md">{status}</span>
             )}
             {isMe ? (
-              <button onClick={() => avatarInputRef.current?.click()} aria-label="Изменить аватарку" className="relative">
-                {avatar}
-                <span className="absolute bottom-0 right-0 flex h-6 w-6 items-center justify-center rounded-full bg-sky-400 text-white ring-2 ring-white">
+              <span className="relative block">
+                <button onClick={() => (showStory ? onOpenStory?.() : avatarInputRef.current?.click())} aria-label={showStory ? 'Открыть вашу историю' : 'Изменить аватарку'} className="block rounded-full">
+                  {avatar}
+                </button>
+                <button onClick={() => avatarInputRef.current?.click()} aria-label="Изменить аватарку" tabIndex={showStory ? 0 : -1} className="absolute bottom-0 right-0 flex h-6 w-6 items-center justify-center rounded-full bg-sky-400 text-white ring-2 ring-white">
                   {updatingMedia === 'avatar' ? <span className="h-3 w-3 animate-spin rounded-full border-2 border-white/40 border-t-white" /> : <Plus className="h-4 w-4" strokeWidth={3} />}
-                </span>
+                </button>
+              </span>
+            ) : showStory ? (
+              <button onClick={() => onOpenStory?.()} aria-label={`История @${profile.username}`} className="block rounded-full">
+                {avatar}
               </button>
             ) : (
               avatar

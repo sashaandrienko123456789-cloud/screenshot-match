@@ -180,18 +180,19 @@ export function NeonFlashLogo({ busy = false }: { busy?: boolean | undefined }) 
 
 /* ---------- Feed actions ---------- */
 
-type AvatarProps = { avatarUrl: string | null; label: string; onClick: () => void };
+type AvatarProps = { avatarUrl: string | null; label: string; onClick: () => void; story?: boolean | undefined };
 
-/** Author avatar inside a neon ring with a bolt at the top right. */
-export function NeonAvatarButton({ avatarUrl, label, onClick }: AvatarProps) {
+/** Author avatar inside a neon ring with a bolt at the top right; with `story` the ring shimmers. */
+export function NeonAvatarButton({ avatarUrl, label, onClick, story = false }: AvatarProps) {
   const id = useGradientId();
   return (
     <span className="relative block h-12 w-12">
       <button
         onClick={onClick}
         aria-label={label}
-        className="block h-12 w-12 rounded-full bg-linear-to-br from-[#22d3ee] via-[#8b5cf6] to-[#ec4899] p-[2.5px]"
-        style={{ boxShadow: '0 0 8px rgba(34, 211, 238, 0.7), 0 0 14px rgba(236, 72, 153, 0.5)' }}
+        data-story={story}
+        className={`block h-12 w-12 rounded-full ${story ? 'story-ring p-[3.5px]' : 'bg-linear-to-br from-[#22d3ee] via-[#8b5cf6] to-[#ec4899] p-[2.5px]'}`}
+        style={story ? undefined : { boxShadow: '0 0 8px rgba(34, 211, 238, 0.7), 0 0 14px rgba(236, 72, 153, 0.5)' }}
       >
         <span className="block h-full w-full overflow-hidden rounded-full border border-black/60 bg-neutral-700">
           {avatarUrl && <img src={avatarUrl} alt="" className="h-full w-full object-cover" />}
