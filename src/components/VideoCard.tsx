@@ -228,7 +228,7 @@ export default function VideoCard({
         </div>
       </div>
 
-      <div className="absolute bottom-[calc(var(--nav-h)+20px)] right-3 flex flex-col items-center gap-4 text-white">
+      <div className="absolute bottom-[calc(var(--nav-h)+20px)] right-1.5 flex flex-col items-center gap-4 text-white">
         <div className="relative mb-2 h-12 w-12">
           <NeonAvatarButton avatarUrl={video.profiles.avatar_url} label={`Профиль @${video.profiles.username}`} onClick={() => onOpenProfile(video.user_id)} />
           {showFollowBadge && (

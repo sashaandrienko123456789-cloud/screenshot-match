@@ -3,6 +3,7 @@ import { useId, type CSSProperties, type ReactNode } from 'react';
 const CYAN = '#22d3ee';
 const PINK = '#f472b6';
 const HOT = '#ec4899';
+const LIKED = '#ff007f';
 const VIOLET = '#8b5cf6';
 const LILAC = '#c084fc';
 const SKY = '#38bdf8';
@@ -53,14 +54,17 @@ function Double({ d, outer, inner, cx = 16, cy = 16, scale = 0.72, width = 1.6 }
   );
 }
 
-function Icon({ className, active = true, glowColor, children }: IconProps & { glowColor: string; children: ReactNode }) {
+/** `pressed` is the «on» look of a feed action: a strong glow in that colour and a slight enlargement. */
+function Icon({ className, active = true, glowColor, pressed, children }: IconProps & { glowColor: string; pressed?: string | undefined; children: ReactNode }) {
+  const filter = pressed ? { filter: `drop-shadow(0 0 4px ${pressed}) drop-shadow(0 0 10px ${pressed})` } : glow(glowColor, active ? 3 : 1.5);
   return (
     <svg
       viewBox="0 0 32 32"
       fill="none"
       aria-hidden="true"
-      className={className}
-      style={{ overflow: 'visible', opacity: active ? 1 : 0.8, transition: 'opacity 0.2s', ...glow(glowColor, active ? 3 : 1.5) }}
+      data-pressed={pressed ? 'true' : 'false'}
+      className={`${className ?? ''} ${pressed ? 'scale-110' : ''}`}
+      style={{ overflow: 'visible', opacity: active ? 1 : 0.8, transition: 'opacity 0.2s, scale 0.2s, filter 0.2s', ...filter }}
     >
       {children}
     </svg>
@@ -204,9 +208,9 @@ export function NeonAvatarButton({ avatarUrl, label, onClick }: AvatarProps) {
 export function NeonHeartIcon({ className, active: liked = false }: IconProps) {
   const id = useGradientId();
   return (
-    <Icon className={className} glowColor={HOT}>
+    <Icon className={className} glowColor={HOT} pressed={liked ? LIKED : undefined}>
       <Gradient id={id} stops={[PINK, HOT, VIOLET]} />
-      <path d={HEART} fill={HOT} fillOpacity={liked ? 0.95 : 0.35} stroke={`url(#${id})`} strokeWidth={1.9} strokeLinejoin="round" style={{ transition: 'fill-opacity 0.2s' }} />
+      <path d={HEART} fill={liked ? LIKED : 'none'} fillOpacity={0.95} stroke={liked ? LIKED : `url(#${id})`} strokeWidth={1.9} strokeLinejoin="round" />
       <Bolt x={24} y={0.5} s={0.95} fill="#fbcfe8" />
     </Icon>
   );
@@ -217,7 +221,7 @@ export function NeonCommentIcon({ className }: IconProps) {
   return (
     <Icon className={className} glowColor={SKY}>
       <Gradient id={id} stops={[SKY, VIOLET]} />
-      <path d={BUBBLE} fill={SKY} fillOpacity={0.3} stroke={`url(#${id})`} strokeWidth={1.9} strokeLinejoin="round" />
+      <path d={BUBBLE} fill="none" stroke={`url(#${id})`} strokeWidth={1.9} strokeLinejoin="round" />
       <circle cx="11" cy="15" r="1.5" fill="#ffffff" />
       <circle cx="16" cy="15" r="1.5" fill="#ffffff" />
       <circle cx="21" cy="15" r="1.5" fill="#ffffff" />
@@ -229,9 +233,9 @@ export function NeonCommentIcon({ className }: IconProps) {
 export function NeonBookmarkIcon({ className, active: saved = false }: IconProps) {
   const id = useGradientId();
   return (
-    <Icon className={className} glowColor={CYAN}>
+    <Icon className={className} glowColor={CYAN} pressed={saved ? CYAN : undefined}>
       <Gradient id={id} stops={[CYAN, HOT]} vertical />
-      <path d={BOOKMARK} fill={`url(#${id})`} fillOpacity={saved ? 0.95 : 0.3} stroke={`url(#${id})`} strokeWidth={1.9} strokeLinejoin="round" style={{ transition: 'fill-opacity 0.2s' }} />
+      <path d={BOOKMARK} fill={saved ? `url(#${id})` : 'none'} fillOpacity={0.95} stroke={`url(#${id})`} strokeWidth={1.9} strokeLinejoin="round" />
       <Bolt x={13.2} y={7.5} s={0.95} fill="#ffffff" />
     </Icon>
   );
@@ -242,7 +246,7 @@ export function NeonShareIcon({ className }: IconProps) {
   return (
     <Icon className={className} glowColor={CYAN}>
       <Gradient id={id} stops={[CYAN, HOT]} />
-      <path d={SHARE} fill={CYAN} fillOpacity={0.25} stroke={`url(#${id})`} strokeWidth={1.9} strokeLinejoin="round" />
+      <path d={SHARE} fill="none" stroke={`url(#${id})`} strokeWidth={1.9} strokeLinejoin="round" />
       <Bolt x={5} y={3} s={0.85} fill={PINK} />
     </Icon>
   );
